@@ -20,6 +20,10 @@ def _parse_setup_cfg(path: str) -> dict[str, Any]:
     if "name" in metadata:
         result["name"] = metadata["name"]
 
+    # `attr:` and `file:` are setuptools directives rather than literal versions
+    if "version" in metadata and not metadata["version"].strip().startswith(("attr:", "file:")):
+        result["version"] = metadata["version"]
+
     if "description" in metadata:
         result["description"] = metadata["description"]
 

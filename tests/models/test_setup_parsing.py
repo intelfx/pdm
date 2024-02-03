@@ -1,5 +1,8 @@
+import sys
+
 import pytest
 
+from pdm.models.in_process import parse_setup_py
 from pdm.models.setup import Setup
 
 
@@ -113,3 +116,17 @@ tui = ["rich"]
     tmp_path.joinpath("pyproject.toml").write_text(content)
     result = Setup("foo", "0.1.0", ["click", "requests"], {"tui": ["rich"]}, ">=3.6")
     assert Setup.from_directory(tmp_path) == result
+
+
+@pytest.mark.parametrize(
+    "version, expected",
+    [
+        ("0.1.0", "0.1.0"),
+        ("attr: foo.__version__", None),
+        ("attr:foo.__version__", None),
+        ("file: VERSION", None),
+    ],
+)
+def test_in_process_parse_setup_cfg_version(version, expected, tmp_path):
+    tmp_path.joinpath("setup.cfg").write_text(f"[metadata]\nname = foo\nversion = {version}\n")
+    assert parse_setup_py(sys.executable, str(tmp_path)).get("version") == expected
