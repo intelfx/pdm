@@ -130,3 +130,19 @@ tui = ["rich"]
 def test_in_process_parse_setup_cfg_version(version, expected, tmp_path):
     tmp_path.joinpath("setup.cfg").write_text(f"[metadata]\nname = foo\nversion = {version}\n")
     assert parse_setup_py(sys.executable, str(tmp_path)).get("version") == expected
+
+
+@pytest.mark.parametrize(
+    "setup_requires, expected",
+    [
+        ('["setuptools_scm", "wheel"]', ["setuptools_scm", "wheel"]),
+        ('"setuptools_scm"', ["setuptools_scm"]),
+        ('"""\n    setuptools_scm\n    # comment\n    wheel\n"""', ["setuptools_scm", "wheel"]),
+    ],
+)
+def test_in_process_parse_setup_py_setup_requires(setup_requires, expected, tmp_path):
+    pytest.importorskip("setuptools")
+    tmp_path.joinpath("setup.py").write_text(
+        f"from setuptools import setup\n\nsetup(name='foo', setup_requires={setup_requires})\n"
+    )
+    assert parse_setup_py(sys.executable, str(tmp_path))["setup_requires"] == expected

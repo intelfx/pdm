@@ -71,6 +71,9 @@ def _parse_setup_cfg(path: str) -> dict[str, Any]:
         if "python_requires" in options:
             result["python_requires"] = options["python_requires"]
 
+        if "setup_requires" in options:
+            result["setup_requires"] = options["setup_requires"].strip().splitlines()
+
         if "install_requires" in options:
             result["install_requires"] = options["install_requires"].strip().splitlines()
 
@@ -110,6 +113,7 @@ SUPPORTED_ARGS = (
     "download_url",
     "project_urls",
     "python_requires",
+    "setup_requires",
     "install_requires",
     "extras_require",
     "entry_points",
@@ -155,6 +159,10 @@ def clean_metadata(metadata: dict[str, Any]) -> None:
         if isinstance(keywords, str):
             keywords = [k.strip() for k in keywords.split(",")]
         metadata["keywords"] = keywords
+
+    if isinstance(metadata.get("setup_requires"), str):
+        lines = (line.strip() for line in metadata["setup_requires"].splitlines())
+        metadata["setup_requires"] = [line for line in lines if line and not line.startswith("#")]
 
     if "entry_points" in metadata and isinstance(metadata["entry_points"], dict):
         entry_points = {}
