@@ -5,6 +5,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from pdm.environments.base import BareEnvironment
+from pdm.exceptions import NoPythonVersion
 from pdm.formats.base import array_of_inline_tables, make_array, make_inline_table
 
 if TYPE_CHECKING:
@@ -18,7 +20,10 @@ def check_fingerprint(project: Project, filename: Path) -> bool:
 def convert(project: Project, filename: Path, options: Any | None) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     from pdm.models.in_process import parse_setup_py
 
-    parsed = parse_setup_py(str(project.environment.interpreter.executable), os.path.dirname(filename))
+    with project.read_only_environment():
+        python = project.resolve_interpreter()
+
+    parsed = parse_setup_py(str(python.executable), os.path.dirname(filename))
     metadata: dict[str, Any] = {}
     settings: dict[str, Any] = {}
     for name in [
