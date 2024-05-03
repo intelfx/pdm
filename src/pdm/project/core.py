@@ -345,10 +345,6 @@ class Project:
         if self.environment_read_only:
             return self._find_base_python()
 
-        self.core.ui.warn(
-            f"Project requires a python version of {self.python_requires}, "
-            f"The virtualenv is being created for you as it cannot be matched to the right version."
-        )
         self.core.ui.info("python.use_venv is on, creating a virtualenv for this project...")
         venv_path = self._create_virtualenv()
         self.python = PythonInfo.from_path(get_venv_python(venv_path))
@@ -371,6 +367,7 @@ class Project:
                 return False
             return is_path_relative_to(python.executable, venv)
 
+        python = None
         config = self.config
         saved_path = self._saved_python
         if saved_path and not ensure_boolean(os.getenv("PDM_IGNORE_SAVED_PYTHON")):
@@ -386,6 +383,7 @@ class Project:
             if not self.environment_read_only:
                 self._saved_python = None  # Clear the saved path if it doesn't match
 
+        # Try to detect or create a virtualenv, if enabled
         if config.get("python.use_venv") and not self.is_global:
             # Resolve virtual environments from env-vars
             ignore_active_venv = ensure_boolean(os.getenv("PDM_IGNORE_ACTIVE_VENV"))
@@ -408,10 +406,20 @@ class Project:
                     return python
 
             if not self.root.joinpath("__pypackages__").exists():
+                # warn the user if we will be creating a new virtualenv *because* a candidate was
+                # found but didn't match (do not warn if there wasn't a virtualenv in the first place)
+                # TODO: tighten up this check to avoid spurious warnings in corner cases
+                # XXX: logically, this belongs in resolve_interpreter() but there's no other callers for now
+                if python is not None and not self.environment_read_only:
+                    self.core.ui.warn(
+                        f"Project requires a python version of {self.python_requires}, "
+                        f"The virtualenv is being created for you as it cannot be matched to the right version."
+                    )
                 return None
 
         python = self._find_base_python()
-        note("[success]__pypackages__[/] is detected, using the PEP 582 mode")
+        if self.root.joinpath("__pypackages__").exists():
+            note("[success]__pypackages__[/] is detected, using the PEP 582 mode")
         self.python = python
         return python
 
