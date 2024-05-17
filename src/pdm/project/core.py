@@ -345,7 +345,9 @@ class Project:
         if self.environment_read_only:
             return self._find_base_python()
 
-        self.core.ui.info("python.use_venv is on, creating a virtualenv for this project...")
+        self.core.ui.info(
+            "[success]python.use_venv[/] is on, creating a virtualenv for this project..."
+        )
         venv_path = self._create_virtualenv()
         self.python = PythonInfo.from_path(get_venv_python(venv_path))
         return self.python
@@ -378,7 +380,8 @@ class Project:
                 note("The saved Python interpreter does not exist or broken. Trying to find another one.")
             else:
                 note(
-                    "The saved Python interpreter doesn't match the project's requirement. Trying to find another one."
+                    "The saved Python interpreter does not satisfy the project's requirements "
+                    f"({self.python_requires or '*'}), ignoring it."
                 )
             if not self.environment_read_only:
                 self._saved_python = None  # Clear the saved path if it doesn't match
@@ -392,16 +395,18 @@ class Project:
             if not ignore_active_venv and venv_in_env and not is_conda_base():
                 python = PythonInfo.from_path(get_venv_python(Path(venv_in_env)))
                 if match_version(python):
-                    note(
-                        f"Inside an active virtualenv [success]{venv_in_env}[/], reusing it.\n"
-                        "Set env var [success]PDM_IGNORE_ACTIVE_VENV[/] to ignore it."
+                    self.core.ui.info(
+                        f"Detected active virtualenv [success]{venv_in_env}[/], reusing it.\n"
+                        "Set environment variable [success]PDM_IGNORE_ACTIVE_VENV[/] to suppress this behavior."
                     )
                     return python
             # otherwise, get a venv associated with the project
             for _, venv in iter_venvs(self):
                 python = PythonInfo.from_path(venv.interpreter)
                 if match_version(python) and not (ignore_active_venv and is_active_venv(python)):
-                    note(f"Virtualenv [success]{venv.root}[/] is reused.")
+                    self.core.ui.info(
+                        f"Found project virtualenv [success]{venv.root}[/], reusing it."
+                    )
                     self.python = python
                     return python
 
@@ -410,16 +415,18 @@ class Project:
                 # found but didn't match (do not warn if there wasn't a virtualenv in the first place)
                 # TODO: tighten up this check to avoid spurious warnings in corner cases
                 # XXX: logically, this belongs in resolve_interpreter() but there's no other callers for now
-                if python is not None and not self.environment_read_only:
+                if python is not None and not self.environment_read_only and self.python_requires:
                     self.core.ui.warn(
-                        f"Project requires a python version of {self.python_requires}, "
-                        f"The virtualenv is being created for you as it cannot be matched to the right version."
+                        "Could not find a virtualenv matching the project's requirements "
+                        f"({self.python_requires or '*'}), creating a new one."
                     )
                 return None
 
         python = self._find_base_python()
         if self.root.joinpath("__pypackages__").exists():
-            note("[success]__pypackages__[/] is detected, using the PEP 582 mode")
+            note(
+                "[success]__pypackages__[/] is detected, using PEP 582 mode"
+            )
         self.python = python
         return python
 
@@ -430,7 +437,9 @@ class Project:
             respect_version_file=self.config["python.use_python_version"],
         ):
             return python
-        raise NoPythonVersion(f"No Python that satisfies {self.python_requires} is found on the system.")
+        raise NoPythonVersion(
+            f"No Python that satisfies {self.python_requires or '*'} is found on the system."
+        )
 
     def get_environment(self) -> BaseEnvironment:
         """Get the environment selected by this project."""
