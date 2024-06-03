@@ -407,6 +407,23 @@ def test_venv_purge_interactive(pdm, user_choices, is_path_exists, project):
     assert os.path.exists(venv_path) == is_path_exists
 
 
+@pytest.mark.parametrize("in_project", [True, False])
+@pytest.mark.parametrize("name", [None, "foo"])
+def test_backend_create_prompt(project, mocker, in_project, name):
+    backend = backends.VirtualenvBackend(project, None)
+    perform_create = mocker.patch.object(backend, "perform_create")
+    backend.create(name, in_project=in_project, prompt="{project_name}")
+    assert perform_create.call_args.kwargs["prompt"] == (name or project.root.name.lower())
+
+
+def test_backend_create_prompt_without_project(project, mocker):
+    project.is_not_local = True
+    backend = backends.VirtualenvBackend(project, None)
+    perform_create = mocker.patch.object(backend, "perform_create")
+    backend.create(prompt="{project_name}")
+    assert perform_create.call_args.kwargs["prompt"] == "virtualenv"
+
+
 def test_virtualenv_backend_create(project, mocker, with_pip):
     backend = backends.VirtualenvBackend(project, None)
     assert backend.ident
