@@ -111,6 +111,7 @@ class Project:
 
         self.root: Path = Path(root_path or "").absolute()
         self.is_global = is_global
+        self.is_not_local = is_global or root_path is None
         frozen = os.getenv("PDM_FROZEN_LOCKFILE")
         if frozen is None and "PDM_NO_LOCK" in os.environ:
             self.core.ui.warn("PDM_NO_LOCK is deprecated, use PDM_FROZEN_LOCKFILE instead.")
