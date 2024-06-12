@@ -182,6 +182,28 @@ def test_import_pipfile_without_dev_packages_skips_empty_group(project, pdm):
     assert [r.key for r in project.get_dependencies()] == ["requests"]
 
 
+def test_import_interactively_without_build_backend(project, mocker):
+    (project.root / "Pipfile").write_text('[packages]\nrequests = "*"\n', encoding="utf-8")
+    del project.pyproject._data["build-system"]
+    project.pyproject.write()
+    mocker.patch("pdm.termui.ask", return_value="0")
+    actions.import_interactively(project)
+
+    project.pyproject.reload()
+    assert "build-system" not in project.pyproject._data
+    assert [r.key for r in project.get_dependencies()] == ["requests"]
+
+
+def test_import_keep_backend_without_build_backend(project, pdm):
+    pipfile = project.root / "Pipfile"
+    pipfile.write_text('[packages]\nrequests = "*"\n', encoding="utf-8")
+    del project.pyproject._data["build-system"]
+    project.pyproject.write()
+    result = pdm(["import", "--keep-backend", str(pipfile)], obj=project)
+    assert result.exit_code != 0
+    assert "does not provide a build backend" in result.stderr
+
+
 def test_import_project_poetry_file_does_not_duplicate_groups(project, pdm):
     pyproject = project.root / "pyproject.toml"
     pyproject.write_text(

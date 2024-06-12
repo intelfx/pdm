@@ -159,9 +159,12 @@ class Command(BaseCommand):
                 })
                 project.core.ui.echo(f"The project's build dependencies have been set to {pybuildsystem['requires']}")
                 project.core.ui.echo(f"The project's build backend has been set to {pybuildsystem['build-backend']}")
-            else:
+            # projects imported implicitly (`pdm init`, `pdm install`) may legitimately have no build backend
+            elif getattr(options, "keep_backend", False):
                 raise PdmUsageError(
-                    "Can't create [\"build-system\"] section in pyproject.toml with selected import method, please fill it manually."
+                    "The selected import method does not provide a build backend, aborting.\n"
+                    "Please manually configure [\"build-system\"] in pyproject.toml and retry, "
+                    "or omit [primary]--keep-backend[/] to use the PDM build backend."
                 )
 
         elif "build-backend" in buildsystem_data and "build-requires" in buildsystem_data:
@@ -202,7 +205,7 @@ class Command(BaseCommand):
             )
 
         if "version" not in pyproject["project"] and \
-                {req_get_stem(req) for req in pyproject["build-system"]["requires"]} & {"setuptools_scm"}:
+                {req_get_stem(req) for req in pyproject.get("build-system", {}).get("requires", [])} & {"setuptools_scm"}:
             merge_dictionary(pyproject["project"], {
                 "dynamic": ["version"]
             })
