@@ -20,8 +20,12 @@ def check_fingerprint(project: Project, filename: Path) -> bool:
 def convert(project: Project, filename: Path, options: Any | None) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
     from pdm.models.in_process import parse_setup_py
 
-    with project.read_only_environment():
-        python = project.resolve_interpreter()
+    try:
+        with project.read_only_environment():
+            python = project.resolve_interpreter()
+    except NoPythonVersion:
+        # a pinned python is rarely needed just to evaluate setup.py
+        python = BareEnvironment(project).interpreter
 
     parsed = parse_setup_py(str(python.executable), os.path.dirname(filename))
     metadata: dict[str, Any] = {}
